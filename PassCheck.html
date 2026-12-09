@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Verificador de contraseñas</title>
+<meta name="claude:search" content="Verificador de contraseñas que analiza la fortaleza al escribir: detecta palabras, fechas, secuencias y datos personales, estima el tiempo de descifrado en tres escenarios de ataque y comprueba filtraciones con Have I Been Pwned. Incluye un generador configurable de contraseñas y frases pronunciables. Similar a zxcvbn.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@500;700&family=Source+Sans+3:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#E9EEF4;--surface:#FFF;--ink:#14212E;--muted:#566879;--line:#D5DEE8;--accent:#3947C4;--accent-ink:#FFF;--track:#DCE4EC;--l0:#C2352B;--l1:#D2661F;--l2:#B58A00;--l3:#2A8A7A;--l4:#2B7A4B;--ok:#2B7A4B;--no:#8A97A5;--bad:#C2352B;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0E151D;--surface:#17222E;--ink:#E7EEF6;--muted:#9BADBF;--line:#27374A;--accent:#8C98FF;--accent-ink:#0E151D;--track:#26364A;--l0:#FF7B6E;--l1:#FF9E5C;--l2:#E8C14A;--l3:#5CCDB9;--l4:#6FD39A;--ok:#6FD39A;--no:#6F8398;--bad:#FF7B6E;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0E151D;--surface:#17222E;--ink:#E7EEF6;--muted:#9BADBF;--line:#27374A;--accent:#8C98FF;--accent-ink:#0E151D;--track:#26364A;--l0:#FF7B6E;--l1:#FF9E5C;--l2:#E8C14A;--l3:#5CCDB9;--l4:#6FD39A;--ok:#6FD39A;--no:#6F8398;--bad:#FF7B6E;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*,*::before,*::after{box-sizing:inherit}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Source Sans 3",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:17px;line-height:1.5;min-height:100vh}
+main{max-width:660px;margin:0 auto;padding:clamp(20px,5vw,56px) 18px 40px}
+h1{font-family:Sora,system-ui,sans-serif;font-size:clamp(26px,5vw,36px);line-height:1.15;margin:0 0 6px;letter-spacing:-.01em}
+h2{font-family:Sora,system-ui,sans-serif;font-size:17px;margin:0 0 14px}
+.sub{color:var(--muted);margin:0 0 26px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:clamp(18px,4vw,28px);margin-bottom:16px}
+label{display:block;font-weight:600;margin-bottom:8px}
+.field{display:flex;gap:8px}
+input[type=text],input[type=password]{flex:1;min-width:0;font:inherit;font-size:19px;padding:13px 14px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink)}
+input.small{font-size:16px;padding:9px 12px;margin-bottom:0;width:100%}
+input:focus{outline:none;border-color:var(--accent)}
+button{font:inherit;font-weight:600;cursor:pointer;border-radius:12px;border:1.5px solid var(--line);background:transparent;color:var(--ink);padding:0 14px;min-height:46px}
+button:hover{border-color:var(--accent)}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+button.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);padding:0 18px}
+.pers{margin-top:14px}.pers label{font-weight:400;font-size:15px;color:var(--muted);margin-bottom:6px}
+.result{--lvl:var(--no)}
+.meter{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:22px 0 14px}
+.meter i{height:8px;border-radius:4px;background:var(--track);transition:background .25s}
+.meter i.on{background:var(--lvl)}
+.level{font-family:Sora,system-ui,sans-serif;font-weight:700;font-size:15px;color:var(--lvl);margin:0}
+.crack{font-family:Sora,system-ui,sans-serif;font-weight:700;font-size:clamp(24px,6vw,32px);line-height:1.2;margin:4px 0 6px}
+.crack b{color:var(--lvl)}
+.note{color:var(--muted);font-size:14.5px;margin:0}
+.atk{margin:14px 0 0;display:grid;gap:6px;font-size:15px}
+.atk div{display:flex;justify-content:space-between;gap:12px;border-top:1px solid var(--line);padding-top:6px}
+.atk dt{color:var(--muted)}.atk dd{margin:0;font-weight:600;text-align:right}
+.stats{display:flex;gap:22px;margin:14px 0 0;padding-top:12px;border-top:1px solid var(--line);color:var(--muted);font-size:15px;flex-wrap:wrap}
+.stats strong{color:var(--ink);font-weight:600}
+.tip,.found{margin:14px 0 0;padding:11px 14px;border-radius:12px;background:var(--bg);font-size:15.5px}
+.found{color:var(--muted);font-size:14.5px}
+ul.checks{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+ul.checks li{display:flex;gap:10px;color:var(--muted)}
+.mk{flex:none;width:22px;height:22px;border-radius:50%;border:1.5px solid var(--no);display:grid;place-items:center;font-size:13px;color:transparent}
+li.pass{color:var(--ink)}li.pass .mk{background:var(--ok);border-color:var(--ok);color:var(--surface)}
+.hibp{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:16px}
+.hibp span{font-size:15px;color:var(--muted);flex:1 1 200px}.hibp span.bad{color:var(--bad);font-weight:600}
+.seg{display:flex;gap:18px;flex-wrap:wrap;margin-bottom:14px}
+.seg label,.opts label{display:inline-flex;gap:7px;align-items:center;font-weight:400;margin:0}
+input[type=range]{width:100%;accent-color:var(--accent);margin:2px 0 12px}
+.opts{display:flex;gap:18px;flex-wrap:wrap;margin-bottom:16px}
+.lb{margin-bottom:2px}
+.toast{min-height:1.4em;color:var(--ok);font-size:14.5px;margin:10px 0 0}
+.priv{color:var(--muted);font-size:14px;margin:6px 2px 0;text-align:center}
+@media (prefers-reduced-motion:reduce){.meter i{transition:none}}
+</style>
+</head>
+<body>
+<main>
+<h1>Verificador de contraseñas</h1>
+<p class="sub">Escribe una contraseña y comprueba qué tan difícil sería adivinarla.</p>
+
+<section class="card">
+  <label for="pw">Contraseña</label>
+  <div class="field">
+    <input id="pw" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Escribe aquí">
+    <button id="eye" type="button" aria-pressed="false">Mostrar</button>
+    <button id="copy" type="button">Copiar</button>
+  </div>
+  <div class="pers">
+    <label for="ex">Datos personales (opcional): nombre, usuario, apellido, fecha…</label>
+    <input id="ex" class="small" type="text" autocomplete="off" spellcheck="false" placeholder="Ej.: carlos garcia 1988">
+  </div>
+  <div class="result" id="result" aria-live="polite">
+    <div class="meter" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+    <p class="level" id="level">Sin analizar</p>
+    <p class="crack" id="crack">Escribe una contraseña para empezar</p>
+    <p class="note" id="assume">Peor caso: ataque con GPU contra un hash rápido.</p>
+    <dl class="atk">
+      <div><dt>Ataque en línea (100 intentos/s)</dt><dd id="a0">–</dd></div>
+      <div><dt>Hash lento tipo bcrypt (10 000/s)</dt><dd id="a1">–</dd></div>
+      <div><dt>GPU contra hash rápido (10 000 millones/s)</dt><dd id="a2">–</dd></div>
+    </dl>
+    <div class="stats"><span>Longitud <strong id="sLen">0</strong></span><span>Entropía <strong id="sBits">0 bits</strong></span></div>
+    <p class="found" id="found" hidden></p>
+    <p class="tip" id="tip" hidden></p>
+  </div>
+  <div class="hibp">
+    <button id="hibp" type="button">Comprobar en filtraciones</button>
+    <span id="hst">Consulta Have I Been Pwned enviando solo 5 caracteres de un hash. La contraseña nunca sale de tu equipo.</span>
+  </div>
+</section>
+
+<section class="card">
+  <h2>Comprobaciones</h2>
+  <ul class="checks" id="checks"></ul>
+</section>
+
+<section class="card">
+  <h2>Generador</h2>
+  <div class="seg" role="group" aria-label="Tipo de generación">
+    <label><input type="radio" name="mode" value="pw" checked> Contraseña aleatoria</label>
+    <label><input type="radio" name="mode" value="ph"> Frase pronunciable</label>
+  </div>
+  <label for="len" class="lb"><span id="lenT">Longitud</span>: <b id="lenV">20</b></label>
+  <input id="len" type="range" min="8" max="64" value="20">
+  <div class="opts" id="opts">
+    <label><input type="checkbox" id="oU" checked> Mayúsculas</label>
+    <label><input type="checkbox" id="oN" checked> Números</label>
+    <label><input type="checkbox" id="oS" checked> Símbolos</label>
+  </div>
+  <button id="gen" type="button" class="primary">Generar</button>
+  <p class="toast" id="toast" role="status"></p>
+</section>
+
+<p class="priv">El análisis se hace en tu dispositivo y no se guarda nada. Usa una contraseña distinta en cada servicio, guárdalas en un gestor y activa la verificación en dos pasos.</p>
+</main>
+
+<script>
+(function(){
+var DICT=("123456 password 12345678 qwerty 123456789 12345 1234 111111 1234567 dragon 123123 baseball abc123 football monkey letmein shadow master 666666 qwertyuiop 123321 mustang 1234567890 michael 654321 superman 1qaz2wsx 7777777 121212 000000 qazwsx 123qwe killer trustno1 jordan zxcvbnm asdfgh asdfghjkl hunter soccer batman andrew tigger sunshine iloveyou charlie robert thomas hockey ranger daniel starwars 112233 george computer michelle jessica pepper zxcvbn 555555 11111111 131313 freedom 777777 pass maggie 159753 aaaaaa ginger princess joshua cheese amanda summer ashley nicole chelsea biteme matthew access yankees 987654321 dallas austin thunder taylor matrix admin welcome login root test user changeme secret hello contrasena clave usuario hola holamundo futbol barcelona realmadrid teamo tequiero princesa amor angel familia 1q2w3e4r 123456a 1234qwer " +
+"casa perro gato sol luna mar cielo tierra fuego agua amigo madre padre hermano nino nina hombre mujer vida tiempo dia noche verano invierno primavera otono rojo azul verde negro blanco amarillo grande pequeno bueno malo feliz triste fuerte rapido lento playa monte rio bosque flor arbol libro musica baile campeon rey reina tigre leon lobo oso aguila caballo toro pajaro pez mariposa estrella nube viento lluvia nieve ciudad pueblo calle coche moto avion barco tren viaje trabajo escuela dinero cafe pizza chocolate manzana naranja limon fresa juan carlos maria jose pedro luis laura david javier miguel pablo sara lucia carmen marta paula sergio diego antonio manuel francisco alex " +
+"love world house dog cat moon sea sky earth fire water friend family mother father brother girl woman life time night winter spring green black white small good happy sad strong fast slow beach river forest flower tree book music dance champion king queen tiger lion wolf bear eagle horse bird fish star cloud wind rain snow city street car plane ship train trip work school money coffee apple orange lemon").split(" ");
+var RANK={};DICT.forEach(function(w,i){if(!(w in RANK))RANK[w]=i;});
+var KB=["qwertyuiop","asdfghjkl","zxcvbnm","1234567890"],LEET={"@":"a","4":"a","3":"e","1":"i","!":"i","0":"o","$":"s","5":"s","7":"t"};
+var LV=[["Muy débil","var(--l0)"],["Débil","var(--l1)"],["Aceptable","var(--l2)"],["Fuerte","var(--l3)"],["Excelente","var(--l4)"]];
+var NAME={w:"palabra",y:"año",d:"fecha",r:"repetición",s:"secuencia",k:"recorrido de teclado",u:"dato personal"};
+var $=function(i){return document.getElementById(i);},lg=Math.log2;
+function leet(s){return s.replace(/[@4310!$57]/g,function(c){return LEET[c];});}
+function inKb(s){return KB.some(function(r){return r.indexOf(s)>=0||r.split("").reverse().join("").indexOf(s)>=0;});}
+function isSeq(s){if(!/^[a-z0-9]+$/.test(s))return false;var d=s.charCodeAt(1)-s.charCodeAt(0);if(d!==1&&d!==-1)return false;for(var i=2;i<s.length;i++)if(s.charCodeAt(i)-s.charCodeAt(i-1)!==d)return false;return true;}
+function pool(p){var n=0;if(/[a-z]/.test(p))n+=26;if(/[A-Z]/.test(p))n+=26;if(/\d/.test(p))n+=10;if(/[ -\/:-@\[-`{-~]/.test(p))n+=33;if(/[^\x00-\x7F]/.test(p))n+=50;return n||1;}
+function caseBits(r){var l=r.toLowerCase();if(r===l)return 0;if(r[0]!==l[0]&&r.slice(1)===l.slice(1))return 1;if(r===r.toUpperCase())return 2;return r.length*.9;}
+function seg(p,s,i,j,bc,ex){
+  var sub=s.slice(i,j),raw=p.slice(i,j),L=j-i,o=null;
+  function t(b,k){if(!o||b<o.b)o={b:b,k:k};}
+  if(L===1)t(bc,"b");
+  if(L>=4){
+    var r=RANK[sub],lb=0;
+    if(r===undefined){var lt=leet(sub);if(lt!==sub&&/^[a-z]+$/.test(lt)&&RANK[lt]!==undefined){r=RANK[lt];for(var x=0;x<L;x++)if(sub[x]!==lt[x])lb++;}}
+    if(r!==undefined)t(lg(r+2)+caseBits(raw)+lb,"w");
+    if(L===4&&/^(19|20)\d\d$/.test(sub))t(7,"y");
+    if((L===6||L===8)&&/^\d+$/.test(sub)&&+sub.slice(0,2)<=31&&+sub.slice(2,4)<=12)t(14,"d");
+    if(inKb(sub))t(6+lg(L),"k");
+  }
+  if(L>=3){
+    if(ex.indexOf(sub)>=0)t(3+caseBits(raw),"u");
+    if(/^(.)\1+$/.test(sub))t(4+lg(L),"r");
+    if(isSeq(sub))t(5+lg(L),"s");
+  }
+  return o;
+}
+function analyze(p,ex){
+  var n=p.length;if(!n)return{bits:0,segs:[],cov:0,pers:false};
+  var s="";for(var k=0;k<n;k++)s+=p[k].normalize("NFD")[0].toLowerCase();
+  var bc=lg(pool(p)),best=[0],pv=[],kd=[];
+  for(var j=1;j<=n;j++){best[j]=1e9;
+    for(var i=Math.max(0,j-24);i<j;i++){var c=seg(p,s,i,j,bc,ex);if(c&&best[i]+c.b<best[j]){best[j]=best[i]+c.b;pv[j]=i;kd[j]=c.k;}}}
+  var segs=[],cov=0,pers=false,e=n;
+  while(e>0){var b=pv[e],kk=kd[e];if(kk!=="b"){segs.unshift({k:kk,l:p.slice(b,e)});cov+=e-b;if(kk==="u")pers=true;}e=b;}
+  return{bits:best[n],segs:segs,cov:cov,pers:pers};
+}
+function lvl(b,len){var l=b<28?0:b<40?1:b<60?2:b<80?3:4;return len<8?Math.min(l,1):l;}
+function pl(n,a,b){return n+" "+(n===1?a:b);}
+function fmt(bits,rate){
+  var sec=Math.pow(2,bits-1)/rate,yr=sec/31557600;
+  if(sec<1)return"menos de un segundo";if(sec<60)return pl(Math.round(sec),"segundo","segundos");
+  if(sec<3600)return pl(Math.round(sec/60),"minuto","minutos");if(sec<86400)return pl(Math.round(sec/3600),"hora","horas");
+  if(sec<2592000)return pl(Math.round(sec/86400),"día","días");if(yr<1)return pl(Math.round(sec/2592000),"mes","meses");
+  if(yr<1000)return pl(Math.round(yr),"año","años");if(yr<1e6)return Math.round(yr/1000).toLocaleString("es-ES")+" mil años";
+  if(yr<1e9)return Math.round(yr/1e6).toLocaleString("es-ES")+" millones de años";return"más que la edad del universo";
+}
+var CH=[
+ ["len","Al menos 12 caracteres",function(p){return p.length>=12;}],
+ ["case","Mayúsculas y minúsculas",function(p){return /[a-zà-ÿ]/.test(p)&&/[A-ZÀ-ß]/.test(p);}],
+ ["num","Incluye números",function(p){return /\d/.test(p);}],
+ ["sym","Incluye símbolos (por ejemplo ! ? # &)",function(p){return /[^A-Za-z0-9À-ÿ\s]/.test(p);}],
+ ["pat","Sin palabras, fechas ni secuencias predecibles",function(p,a){return a.cov/p.length<.4;}],
+ ["per","No contiene tus datos personales",function(p,a){return!a.pers;}]
+];
+CH.forEach(function(c){var li=document.createElement("li");li.id="c-"+c[0];li.innerHTML='<span class="mk" aria-hidden="true">✓</span><span>'+c[1]+'</span>';$("checks").appendChild(li);});
+function tokens(){return $("ex").value.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().split(/[^a-z0-9]+/).filter(function(x){return x.length>=3;});}
+function tipFor(p,a){
+  if(a.pers)return"Contiene datos personales. Es lo primero que un atacante prueba.";
+  if(a.cov/p.length>=.4)return"Se basa en palabras o patrones predecibles (palabra + año es de lo primero que se prueba). Mejor varias palabras sin relación o una contraseña aleatoria.";
+  if(p.length<12)return"Añade más caracteres. La longitud es lo que más pesa.";
+  if(!/\d/.test(p)&&!/[^A-Za-z0-9À-ÿ\s]/.test(p))return"Mezcla números o símbolos para aumentar las combinaciones.";
+  return"";
+}
+var pw=$("pw"),res=$("result"),segs=res.querySelectorAll(".meter i");
+function update(){
+  var p=pw.value,a=analyze(p,tokens()),l=lvl(a.bits,p.length),tip="",f="";
+  res.style.setProperty("--lvl",p?LV[l][1]:"var(--no)");
+  segs.forEach(function(s,i){s.classList.toggle("on",!!p&&i<=l);});
+  $("level").textContent=p?LV[l][0]:"Sin analizar";
+  if(p){
+    $("crack").innerHTML="Tardaría <b></b> en descifrarse";res.querySelector(".crack b").textContent=fmt(a.bits,1e10);
+    $("a0").textContent=fmt(a.bits,100);$("a1").textContent=fmt(a.bits,1e4);$("a2").textContent=fmt(a.bits,1e10);
+    tip=tipFor(p,a);
+    f=a.segs.map(function(x){return NAME[x.k]+" «"+x.l+"»";}).join(", ");
+  }else{$("crack").textContent="Escribe una contraseña para empezar";["a0","a1","a2"].forEach(function(i){$(i).textContent="–";});}
+  $("sLen").textContent=p.length;$("sBits").textContent=Math.round(a.bits)+" bits";
+  $("tip").hidden=!tip;$("tip").textContent=tip;
+  $("found").hidden=!f;$("found").textContent="Patrones detectados: "+f;
+  CH.forEach(function(c){$("c-"+c[0]).classList.toggle("pass",!!p&&c[2](p,a));});
+  $("c-per").hidden=!tokens().length;
+  hst("");
+}
+function hst(m,bad){var e=$("hst");if(m===""&&!e.dataset.dirty)return;e.dataset.dirty=m?"1":"";e.className=bad?"bad":"";e.textContent=m||"Consulta Have I Been Pwned enviando solo 5 caracteres de un hash. La contraseña nunca sale de tu equipo.";}
+$("eye").onclick=function(){var s=pw.type==="password";pw.type=s?"text":"password";this.textContent=s?"Ocultar":"Mostrar";this.setAttribute("aria-pressed",s);};
+var tt;function toast(m){var t=$("toast");t.textContent=m;clearTimeout(tt);tt=setTimeout(function(){t.textContent="";},4000);}
+$("copy").onclick=function(){
+  if(!pw.value){toast("No hay nada que copiar.");return;}
+  function fb(){var pr=pw.type;pw.type="text";pw.select();try{document.execCommand("copy");toast("Copiada al portapapeles.");}catch(e){toast("No se pudo copiar. Cópiala a mano.");}pw.type=pr;pw.setSelectionRange(0,0);}
+  try{navigator.clipboard.writeText(pw.value).then(function(){toast("Copiada al portapapeles.");},fb);}catch(e){fb();}
+};
+$("hibp").onclick=async function(){
+  var p=pw.value;if(!p){hst("Escribe una contraseña primero.");return;}
+  hst("Comprobando…");
+  try{
+    var b=await crypto.subtle.digest("SHA-1",new TextEncoder().encode(p)),
+        h=Array.from(new Uint8Array(b)).map(function(x){return x.toString(16).padStart(2,"0");}).join("").toUpperCase(),
+        r=await fetch("https://api.pwnedpasswords.com/range/"+h.slice(0,5),{headers:{"Add-Padding":"true"}});
+    if(!r.ok)throw 0;
+    var m=(await r.text()).split("\n").find(function(l){return l.indexOf(h.slice(5))===0;}),n=m?parseInt(m.split(":")[1],10):0;
+    n>0?hst("Aparece "+n.toLocaleString("es-ES")+" veces en filtraciones. No la uses.",true):hst("No aparece en filtraciones conocidas. Eso no garantiza que sea segura.");
+  }catch(e){hst("No se pudo conectar. Esta comprobación solo funciona al abrir el archivo descargado, porque la versión publicada bloquea las conexiones externas.");}
+};
+function rnd(n){var mx=Math.floor(4294967296/n)*n,a=new Uint32Array(1);do{crypto.getRandomValues(a);}while(a[0]>=mx);return a[0]%n;}
+var mode=function(){return document.querySelector("input[name=mode]:checked").value;};
+function lenUI(){var ph=mode()==="ph",r=$("len");
+  if(ph&&r.max!=="8"||!ph&&r.max!=="64"){r.min=ph?3:8;r.max=ph?8:64;r.value=ph?5:20;}
+  $("lenT").textContent=ph?"Palabras":"Longitud";$("lenV").textContent=r.value;$("opts").hidden=ph;}
+document.querySelectorAll("input[name=mode]").forEach(function(r){r.onchange=function(){var ph=mode()==="ph";$("len").min=ph?3:8;$("len").max=ph?8:64;$("len").value=ph?5:20;lenUI();};});
+$("len").oninput=function(){$("lenV").textContent=this.value;};
+$("gen").onclick=function(){
+  var n=+$("len").value,out,bits;
+  if(mode()==="ph"){
+    var C="bdfgklmnprstvz",V="aeiou",w=[];
+    for(var i=0;i<n;i++){var x="";for(var k=0;k<3;k++)x+=C[rnd(14)]+V[rnd(5)];w.push(x);}
+    out=w.join("-");bits=n*3*lg(70);
+  }else{
+    var sets=["abcdefghijkmnopqrstuvwxyz"];
+    if($("oU").checked)sets.push("ABCDEFGHJKLMNPQRSTUVWXYZ");if($("oN").checked)sets.push("23456789");if($("oS").checked)sets.push("!#$%&*+-=?@^_");
+    var all=sets.join(""),o=[];sets.forEach(function(s){o.push(s[rnd(s.length)]);});
+    while(o.length<n)o.push(all[rnd(all.length)]);
+    for(var q=o.length-1;q>0;q--){var j=rnd(q+1),t=o[q];o[q]=o[j];o[j]=t;}
+    out=o.join("");bits=n*lg(all.length);
+  }
+  pw.value=out;pw.type="text";$("eye").textContent="Ocultar";$("eye").setAttribute("aria-pressed","true");
+  update();toast("Generada: unos "+Math.round(bits)+" bits de aleatoriedad real. Guárdala en un gestor.");
+};
+pw.oninput=update;$("ex").oninput=update;lenUI();update();
+})();
+</script>
+</body>
+</html>
