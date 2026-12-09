@@ -10,7 +10,7 @@ Herramienta web de un solo archivo que analiza la seguridad y la fortaleza de un
 
 ## Cómo usarla
 
-1. Descarga `PassCheck.html`.
+1. Descarga `index.html`.
 2. Ábrelo con doble clic en tu navegador.
 
 El análisis se hace íntegramente en tu dispositivo. La contraseña no se envía ni se guarda en ningún sitio (salvo la comprobación opcional de filtraciones, que se explica más abajo).
