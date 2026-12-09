@@ -2,10 +2,11 @@
 
 Herramienta web de un solo archivo que analiza la seguridad y la fortaleza de una contraseña mientras se escribe. Funciona en cualquier sistema operativo (Windows, macOS, Linux, Android, iOS) y no requiere instalación ni conexión.
 
-<img width="1440" height="787" alt="Captura de pantalla 2026-12-09 a las 13 38 43" src="https://github.com/user-attachments/assets/72bae469-c697-4125-b99a-34d2c7b3e996" />
-
-
 **[Probar la herramienta en línea](https://laander47.github.io/Password-checker/)**
+
+<a href="https://laander47.github.io/Password-checker/">
+  <img width="1440" height="787" alt="Captura del verificador de contraseñas" src="https://github.com/user-attachments/assets/72bae469-c697-4125-b99a-34d2c7b3e996" />
+</a>
 
 ## Cómo usarla
 
